@@ -66,6 +66,10 @@ class TabController(private val repository: GuitarTabRepository) {
         return PagedModel(repository.findCatalog(query.orEmpty().trim(), page))
     }
 
+    @GetMapping("/{id}")
+    fun getTab(@PathVariable("id") id: Long): TabSummary =
+        repository.findSummary(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Tab not found")
+
     @GetMapping("/{id}/download")
     @Transactional(readOnly = true)
     fun downloadTab(@PathVariable("id") id: Long): ResponseEntity<ByteArray> {

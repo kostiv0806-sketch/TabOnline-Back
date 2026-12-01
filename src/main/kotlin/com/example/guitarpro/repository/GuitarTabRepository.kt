@@ -10,6 +10,14 @@ import org.springframework.data.repository.query.Param
 
 interface GuitarTabRepository : JpaRepository<GuitarTab, Long> {
 
+    @Query("""
+        select new com.example.guitarpro.dto.TabSummary(
+            tab.id, tab.filename, coalesce(tab.title, tab.filename), tab.artist, tab.uploadedAt
+        )
+        from GuitarTab tab where tab.id = :id
+    """)
+    fun findSummary(@Param("id") id: Long): TabSummary?
+
     @Query(
         value = """
             select new com.example.guitarpro.dto.TabSummary(
