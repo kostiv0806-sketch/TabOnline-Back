@@ -33,6 +33,15 @@ class ApiIntegrationTests @Autowired constructor(
     private val password = "Guitar-123"
     private val tabFile = byteArrayOf(1, 21, 33, 99)
 
+    @Test
+    fun `OpenAPI documents the authentication and tab endpoints`() {
+        http.get("/v3/api-docs").andExpect {
+            status { isOk() }
+            jsonPath("$.paths['/api/auth/register'].post") { exists() }
+            jsonPath("$.paths['/api/tabs'].get") { exists() }
+        }
+    }
+
     @BeforeEach
     fun cleanDatabase() {
         accounts.deleteAll()

@@ -1,20 +1,14 @@
 package com.example.guitarpro.config
 
-import com.example.guitarpro.repository.AccountRepository
+import com.example.guitarpro.service.MAX_PASSWORD_BYTES
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
-import org.springframework.security.core.userdetails.User
-import org.springframework.security.core.userdetails.UserDetailsService
-import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
-import java.util.Locale
-
-internal const val MAX_PASSWORD_BYTES = 72
 
 @Configuration
 class SecurityConfig {
@@ -23,13 +17,6 @@ class SecurityConfig {
         override fun matches(rawPassword: CharSequence, encodedPassword: String): Boolean =
             rawPassword.toString().toByteArray(Charsets.UTF_8).size <= MAX_PASSWORD_BYTES &&
                 super.matches(rawPassword, encodedPassword)
-    }
-
-    @Bean
-    fun accountDetails(repository: AccountRepository) = UserDetailsService { login ->
-        val account = repository.findByLogin(login.trim().lowercase(Locale.ROOT))
-            ?: throw UsernameNotFoundException("Invalid credentials")
-        User.withUsername(account.login).password(account.passwordHash).roles("USER").build()
     }
 
     @Bean
