@@ -14,9 +14,9 @@ interface GuitarTabRepository : JpaRepository<GuitarTab, Long> {
         select new com.example.guitarpro.dto.TabSummary(
             tab.id, tab.filename, coalesce(tab.title, tab.filename), tab.artist, tab.uploadedAt
         )
-        from GuitarTab tab where tab.id = :id
+        from GuitarTab tab where tab.id = :id and tab.owner.login = :login
     """)
-    fun findSummary(@Param("id") id: Long): TabSummary?
+    fun findSummaryForOwner(@Param("id") id: Long, @Param("login") login: String): TabSummary?
 
     @Query(
         value = """
@@ -24,16 +24,14 @@ interface GuitarTabRepository : JpaRepository<GuitarTab, Long> {
                 tab.id, tab.filename, coalesce(tab.title, tab.filename), tab.artist, tab.uploadedAt
             )
             from GuitarTab tab
-            where locate(lower(:query), lower(coalesce(tab.title, tab.filename))) > 0
-               or locate(lower(:query), lower(tab.artist)) > 0
+            where tab.owner.login = :login
             order by tab.uploadedAt desc nulls last, tab.id desc
         """,
         countQuery = """
-            select count(tab)
-            from GuitarTab tab
-            where locate(lower(:query), lower(coalesce(tab.title, tab.filename))) > 0
-               or locate(lower(:query), lower(tab.artist)) > 0
+            select count(tab) from GuitarTab tab where tab.owner.login = :login
         """
     )
-    fun findCatalog(@Param("query") query: String, pageable: Pageable): Page<TabSummary>
+    fun findAllForOwner(@Param("login") login: String, pageable: Pageable): Page<TabSummary>
+
+    fun findByIdAndOwner_Login(id: Long, login: String): GuitarTab?
 }

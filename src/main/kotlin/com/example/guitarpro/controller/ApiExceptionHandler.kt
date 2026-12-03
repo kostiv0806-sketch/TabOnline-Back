@@ -13,6 +13,7 @@ class ApiExceptionHandler {
         val status = when (error) {
             is ServiceException.InvalidRegistration, is ServiceException.InvalidUpload -> HttpStatus.BAD_REQUEST
             is ServiceException.LoginTaken -> HttpStatus.CONFLICT
+            is ServiceException.AccountRequired -> HttpStatus.UNAUTHORIZED
             is ServiceException.TabNotFound -> HttpStatus.NOT_FOUND
         }
         response.sendError(status.value(), error.message)

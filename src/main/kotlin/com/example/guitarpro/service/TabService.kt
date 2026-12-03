@@ -2,6 +2,7 @@ package com.example.guitarpro.service
 
 import com.example.guitarpro.dto.TabSummary
 import com.example.guitarpro.entity.GuitarTab
+import com.example.guitarpro.repository.AccountRepository
 import com.example.guitarpro.repository.GuitarTabRepository
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
@@ -11,40 +12,49 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 
 @Service
-class TabService(private val repository: GuitarTabRepository) {
+class TabService(
+    private val repository: GuitarTabRepository,
+    private val accounts: AccountRepository
+) {
     data class Download(val filename: String, val data: ByteArray)
 
-    fun upload(filename: String?, data: ByteArray, title: String, artist: String): Long {
-        val songTitle = title.trim()
-        val songArtist = artist.trim()
+    @Transactional
+    fun upload(login: String, filename: String?, data: ByteArray, title: String?, artist: String?): Long {
+        val originalName = filename?.substringAfterLast('/')?.substringAfterLast('\\')?.trim()
+            ?.takeIf { it.isNotBlank() } ?: "tab.gp"
+        val songTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: originalName
+        val songArtist = artist?.trim()?.takeIf { it.isNotEmpty() }
 
         if (data.isEmpty()) throw ServiceException.InvalidUpload("File must not be empty")
-        if (songTitle.length !in 1..255 || songArtist.length !in 1..255) {
-            throw ServiceException.InvalidUpload("Title and artist must each contain 1 to 255 characters")
+        if (originalName.length > 255 || songTitle.length > 255 || (songArtist?.length ?: 0) > 255) {
+            throw ServiceException.InvalidUpload("Filename, title and artist can contain up to 255 characters each")
         }
 
+        val owner = accounts.findByLogin(login) ?: throw ServiceException.AccountRequired()
         val tab = repository.save(
             GuitarTab(
-                filename = filename?.takeIf { it.isNotBlank() } ?: "tab.gp",
+                filename = originalName,
                 data = data,
                 title = songTitle,
                 artist = songArtist,
-                uploadedAt = LocalDateTime.now()
+                uploadedAt = LocalDateTime.now(),
+                owner = owner
             )
         )
         return checkNotNull(tab.id)
     }
 
-    fun list(query: String?, pageable: Pageable): Page<TabSummary> {
+    fun list(login: String, pageable: Pageable): Page<TabSummary> {
         val page = PageRequest.of(pageable.pageNumber, pageable.pageSize)
-        return repository.findCatalog(query.orEmpty().trim(), page)
+        return repository.findAllForOwner(login, page)
     }
 
-    fun get(id: Long): TabSummary = repository.findSummary(id) ?: throw ServiceException.TabNotFound()
+    fun get(login: String, id: Long): TabSummary =
+        repository.findSummaryForOwner(id, login) ?: throw ServiceException.TabNotFound()
 
     @Transactional(readOnly = true)
-    fun download(id: Long): Download {
-        val tab = repository.findById(id).orElseThrow { ServiceException.TabNotFound() }
+    fun download(login: String, id: Long): Download {
+        val tab = repository.findByIdAndOwner_Login(id, login) ?: throw ServiceException.TabNotFound()
         return Download(tab.filename, tab.data)
     }
 }

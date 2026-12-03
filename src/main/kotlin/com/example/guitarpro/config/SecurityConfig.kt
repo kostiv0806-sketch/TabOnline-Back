@@ -29,7 +29,7 @@ class SecurityConfig {
             }
             .authorizeHttpRequests { requests ->
                 requests
-                    .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/tabs", "/api/tabs/{id}", "/api/tabs/{id}/download").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                     .requestMatchers("/error", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                     .anyRequest().authenticated()

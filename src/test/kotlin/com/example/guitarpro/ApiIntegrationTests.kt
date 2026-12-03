@@ -44,8 +44,8 @@ class ApiIntegrationTests @Autowired constructor(
 
     @BeforeEach
     fun cleanDatabase() {
-        accounts.deleteAll()
         tabs.deleteAll()
+        accounts.deleteAll()
     }
 
     @Test
@@ -112,40 +112,60 @@ class ApiIntegrationTests @Autowired constructor(
     }
 
     @Test
-    fun `tab catalog is public and preserves legacy files while new data is uploaded and downloaded`() {
+    fun `personal tabs require authentication and are accessible only to their owner`() {
         val legacy = tabs.saveAndFlush(GuitarTab(filename = "Legacy.gp", data = byteArrayOf(55)))
-        val session = MockHttpSession()
-        register(session, "guitarist", password, 201)
-        login(session, "guitarist", password, 204)
+        val owner = signedIn("guitarist")
+        val other = signedIn("other-user")
 
-        upload(session, "   ", "Artist", tabFile, 400)
-        upload(session, "New Song", "Artist", byteArrayOf(), 400)
-        val id = json.readTree(upload(session, " New Song ", " The Artist ", tabFile, 200))["id"].asLong()
+        upload(owner, "x".repeat(256), "Artist", tabFile, 400)
+        upload(owner, "Song", null, byteArrayOf(), 400)
+        val withMetadata = json.readTree(upload(owner, " New Song ", " The Artist ", tabFile, 200))["id"].asLong()
+        val withoutMetadata = json.readTree(upload(owner, null, null, tabFile, 200))["id"].asLong()
+        upload(other, "Other Song", null, tabFile, 200)
 
-        http.get("/api/tabs?query=artist").andExpect {
+        http.get("/api/tabs?page=0&size=1") { session = owner }.andExpect {
             status { isOk() }
-            jsonPath("$.content.length()") { value(1) }
-            jsonPath("$.content[0].title") { value("New Song") }
-        }
-        http.get("/api/tabs?page=1&size=1").andExpect {
-            status { isOk() }
+            jsonPath("$.page.totalElements") { value(2) }
             jsonPath("$.page.totalPages") { value(2) }
-            jsonPath("$.content[0].title") { value("Legacy.gp") }
+            jsonPath("$.content[0].id") { value(withoutMetadata) }
+            jsonPath("$.content[0].title") { value("test.gp") }
+            jsonPath("$.content[0].artist") { doesNotExist() }
         }
-        http.get("/api/tabs/${legacy.id}").andExpect {
+        http.get("/api/tabs?page=1&size=1") { session = owner }.andExpect {
             status { isOk() }
-            jsonPath("$.title") { value("Legacy.gp") }
+            jsonPath("$.content[0].title") { value("New Song") }
+            jsonPath("$.content[0].artist") { value("The Artist") }
         }
-        http.get("/api/tabs/$id").andExpect {
+        http.get("/api/tabs") { session = other }.andExpect {
             status { isOk() }
-            jsonPath("$.artist") { value("The Artist") }
+            jsonPath("$.page.totalElements") { value(1) }
+            jsonPath("$.content[0].title") { value("Other Song") }
         }
-        http.get("/api/tabs/$id/download").andExpect {
+        http.get("/api/tabs/$withMetadata") { session = owner }.andExpect {
+            status { isOk() }
+            jsonPath("$.title") { value("New Song") }
+        }
+        http.get("/api/tabs/$withoutMetadata/download") { session = owner }.andExpect {
             status { isOk() }
             content { bytes(tabFile) }
         }
-        http.get("/api/tabs/999999999").andExpect { status { isNotFound() } }
-        http.get("/api/tabs/999999999/download").andExpect { status { isNotFound() } }
+
+        for (path in listOf("/api/tabs/$withoutMetadata", "/api/tabs/$withoutMetadata/download")) {
+            http.get(path).andExpect { status { isUnauthorized() } }
+            http.get(path) { session = other }.andExpect { status { isNotFound() } }
+        }
+        http.get("/api/tabs").andExpect { status { isUnauthorized() } }
+        http.get("/api/tabs/" + legacy.id) { session = owner }.andExpect { status { isNotFound() } }
+        http.get("/api/tabs/" + legacy.id + "/download") { session = owner }.andExpect { status { isNotFound() } }
+        http.get("/api/tabs/999999999") { session = owner }.andExpect { status { isNotFound() } }
+        assertEquals(4L, tabs.count())
+    }
+
+    private fun signedIn(username: String): MockHttpSession {
+        val session = MockHttpSession()
+        register(session, username, password, 201)
+        login(session, username, password, 204)
+        return session
     }
 
     private fun csrf(session: MockHttpSession): Pair<String, String> {
@@ -178,13 +198,13 @@ class ApiIntegrationTests @Autowired constructor(
         assertEquals(expected, result.response.status)
     }
 
-    private fun upload(session: MockHttpSession, title: String, artist: String, bytes: ByteArray, expected: Int): String {
+    private fun upload(session: MockHttpSession, title: String?, artist: String?, bytes: ByteArray, expected: Int): String {
         val (name, token) = csrf(session)
         val result = http.multipart("/api/tabs/upload") {
             this.session = session
             file(MockMultipartFile("file", "test.gp", "application/octet-stream", bytes))
-            param("title", title)
-            param("artist", artist)
+            if (title != null) param("title", title)
+            if (artist != null) param("artist", artist)
             header(name, token)
         }.andReturn()
         assertEquals(expected, result.response.status)

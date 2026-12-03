@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
 import java.nio.charset.StandardCharsets
+import java.security.Principal
 
 @RestController
 @RequestMapping("/api/tabs")
@@ -24,22 +25,23 @@ class TabController(private val tabs: TabService) {
     @PostMapping("/upload", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     fun uploadTab(
         @RequestParam("file") file: MultipartFile,
-        @RequestParam("title") title: String,
-        @RequestParam("artist") artist: String
-    ): Map<String, Long> = mapOf("id" to tabs.upload(file.originalFilename, file.bytes, title, artist))
+        @RequestParam("title", required = false) title: String?,
+        @RequestParam("artist", required = false) artist: String?,
+        user: Principal
+    ): Map<String, Long> = mapOf("id" to tabs.upload(user.name, file.originalFilename, file.bytes, title, artist))
 
     @GetMapping
-    fun getAllTabs(
-        @RequestParam("query", required = false) query: String?,
+    fun getMyTabs(
+        user: Principal,
         @PageableDefault(size = 10) pageable: Pageable
-    ): PagedModel<TabSummary> = PagedModel(tabs.list(query, pageable))
+    ): PagedModel<TabSummary> = PagedModel(tabs.list(user.name, pageable))
 
     @GetMapping("/{id}")
-    fun getTab(@PathVariable("id") id: Long): TabSummary = tabs.get(id)
+    fun getTab(@PathVariable("id") id: Long, user: Principal): TabSummary = tabs.get(user.name, id)
 
     @GetMapping("/{id}/download")
-    fun downloadTab(@PathVariable("id") id: Long): ResponseEntity<ByteArray> {
-        val tab = tabs.download(id)
+    fun downloadTab(@PathVariable("id") id: Long, user: Principal): ResponseEntity<ByteArray> {
+        val tab = tabs.download(user.name, id)
         val disposition = ContentDisposition.attachment()
             .filename(tab.filename, StandardCharsets.UTF_8)
             .build()
