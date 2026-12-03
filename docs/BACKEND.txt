@@ -1,0 +1,126 @@
+TABONLINE. БЭКЕНД И API
+
+Репозиторий
+https://github.com/kostiv0806-sketch/TabOnline-Back
+Ветка по умолчанию feature/alphatab-integration.
+
+1. Архитектура
+
+Исходники находятся в src/main/kotlin/com/example/guitarpro.
+
+  controller/AuthController.kt
+    HTTP-маршруты регистрации, профиля и получения CSRF-токена.
+  controller/TabController.kt
+    HTTP-маршруты загрузки, списка, карточки и скачивания табулатур.
+  controller/ApiExceptionHandler.kt
+    Преобразует ошибки сервисов в HTTP-статусы.
+  service/AccountService.kt
+    Нормализация и проверка логина, проверка правил пароля, хеширование
+    при регистрации, поиск аккаунта для входа в Spring Security.
+  service/TabService.kt
+    Проверяет файл и метаданные, назначает владельца, читает свои записи,
+    загружает и скачивает файлы. Скачивание выполняется в транзакции.
+  repository/
+    Интерфейсы Spring Data JPA. Выборки личной библиотеки фильтруют владельца.
+  entity/
+    Account хранит логин и хеш. GuitarTab хранит владельца, исходное имя,
+    метаданные, дату и байты файла.
+  dto/TabSummary.kt
+    Карточка табулатуры. Запрос списка берёт метаданные без байтов файла.
+  config/SecurityConfig.kt
+    Сессии, cookie, BCrypt, CSRF, правила доступа, HTTP-вход и выход.
+  config/CorsConfig.kt
+    Конфигурация CORS для разработки. Прокси обеспечивает единый источник
+    в типовом запуске.
+
+2. Основные HTTP-маршруты
+
+  GET  /api/auth/csrf          заголовок и значение для CSRF
+  POST /api/auth/register     JSON с login и password; 201 при создании
+  POST /api/auth/login        login и password как form-urlencoded; 204
+  GET  /api/auth/me           текущий профиль с login
+  POST /api/auth/logout       завершение серверной сессии; 204
+
+  GET  /api/tabs              личный список, page и size, по 10 по умолчанию
+  POST /api/tabs/upload       multipart/form-data; file обязателен,
+                              title и artist опциональны. Ответ с id
+  GET  /api/tabs/{id}         метаданные своей табулатуры
+  GET  /api/tabs/{id}/download
+                              исходные байты с Content-Disposition
+  GET  /v3/api-docs            спецификация OpenAPI, Swagger UI на /swagger-ui.html
+
+Для защищённых чтений гость получает 401. Изменяющие запросы требуют
+действительный CSRF-токен, иначе сервер отвечает 403. При запросе чужой
+табулатуры или отсутствующей записи сервер отвечает 404. Ошибка валидации
+даёт 400, занятый логин — 409. Предел файла 10 МБ, всего multipart-запроса
+11 МБ. Вход и выход обслуживает Spring Security.
+
+3. Сессии, база и переход с прежней версии
+
+Пароли хранятся как BCrypt-хеши. Сессия передаётся cookie TABONLINE_SESSION
+с HttpOnly и SameSite=Lax. После успешного входа идентификатор сессии
+меняется. Время простоя до истечения сессии — 30 минут. Режим локального
+Docker-запуска использует HTTP на loopback-интерфейсе.
+
+PostgreSQL 15 хранит аккаунты в tabonline_accounts и файлы в guitar_tabs.
+Поле guitar_tabs.owner_id связывает табулатуру с аккаунтом. Для старых
+записей общего каталога владелец неизвестен. Они остаются в БД с NULL
+в owner_id и исключены из личных выборок. Исходный GP можно загрузить
+заново от нужного аккаунта. PostgreSQL-том pgdata сохраняется при остановке.
+Схема локальной БД обновляется Hibernate при запуске (ddl-auto=update).
+
+4. Среда, зависимости и плагины
+
+Сборка: Java 21 (Eclipse Temurin), Kotlin/JVM 1.9.25, Gradle Wrapper 9.8.2.
+Основные настройки в build.gradle.kts и application.yaml; артефакты
+зависимостей загружаются из Maven Central.
+
+Gradle-плагины:
+  kotlin("jvm") 1.9.25            компиляция Kotlin под JVM
+  kotlin("plugin.spring") 1.9.25  поддержка Spring-прокси в Kotlin
+  kotlin("plugin.jpa") 1.9.25     поддержка JPA-сущностей Kotlin
+  org.springframework.boot 3.5.13  Spring Boot, bootRun и исполняемый bootJar
+  io.spring.dependency-management 1.1.7  управление версиями через BOM
+
+Прямые зависимости:
+  spring-boot-starter-web          REST, Spring MVC и встроенный Tomcat
+  spring-boot-starter-data-jpa     Spring Data, Hibernate и HikariCP
+  spring-boot-starter-security     сессии, BCrypt, CSRF и правила доступа
+  jackson-module-kotlin           поддержка Kotlin при работе с JSON
+  kotlin-reflect                   отражение типов Kotlin
+  org.postgresql:postgresql       драйвер JDBC
+  springdoc-openapi-starter-webmvc-ui 2.9.1
+                                    OpenAPI и интерактивная документация
+  spring-boot-starter-test        тестовый контекст и MockMvc
+  kotlin-test-junit5               поддержка JUnit 5 для Kotlin
+  junit-platform-launcher          запуск тестов
+  com.h2database:h2                временная БД серверных тестов в памяти
+
+В проверенной сборке версии через BOM: Spring MVC 6.2.17, Spring Security
+6.5.9, Hibernate 6.6.45.Final, Tomcat 10.1.53, HikariCP 6.3.3, Jackson
+Databind 2.21.2, PostgreSQL JDBC 42.7.10.
+
+5. Запуск и проверка
+
+Запуск всего приложения — из папки TabOnline-Back, рядом с которой
+лежит TabOnline-Front:
+
+    docker compose up --build -d --wait --wait-timeout 240
+
+При разработке без Java-контейнера можно поднять только БД:
+    docker compose up -d --wait db
+    ./gradlew bootRun
+
+Для Windows PowerShell используй .\gradlew.bat bootRun. В локальной
+разработке все параметры подключения берутся из application.yaml с
+возможными переопределениями TABONLINE_DB_URL, TABONLINE_DB_USER,
+TABONLINE_DB_PASSWORD, TABONLINE_PORT и TABONLINE_BIND_ADDRESS.
+
+Серверные тесты и JAR на macOS и Linux:
+    ./gradlew test bootJar
+
+На Windows PowerShell:
+    .\gradlew.bat test bootJar
+
+ApiIntegrationTests проверяет регистрацию и хеш, вход и выход, сессию
+и CSRF, личные файлы и запрет чужого доступа, а также OpenAPI.

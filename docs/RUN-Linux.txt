@@ -1,6 +1,6 @@
 TABONLINE. ЗАПУСК С НУЛЯ ДЛЯ Linux
 
-Версия: личные табулатуры, ветка feature/personal-tabs в обоих репозиториях.
+Версия из основных веток: main на фронте и feature/alphatab-integration на бэке.
 Для запуска по инструкции нужны Docker и интернет при первой сборке.
 Node.js, npm-модули, Java, Gradle и PostgreSQL устанавливаются внутри
 контейнеров. На компьютер отдельно их ставить не требуется.
@@ -37,15 +37,14 @@ Node.js, npm-модули, Java, Gradle и PostgreSQL устанавливают
 2. Скачай обе папки проекта
 
 Если тебе уже передали обновлённые папки с кодом, положи их рядом и перейди
-к пункту 3. Ссылки ниже заработают после публикации feature/personal-tabs
-в обоих репозиториях.
+к пункту 3. На GitHub открывай основные ветки по ссылкам ниже.
 
 Фронтенд:
-https://github.com/804a/TabOnline-Front/tree/feature/personal-tabs
+https://github.com/804a/TabOnline-Front/tree/main
 Бэкенд:
-https://github.com/kostiv0806-sketch/TabOnline-Back/tree/feature/personal-tabs
+https://github.com/kostiv0806-sketch/TabOnline-Back/tree/feature/alphatab-integration
 
-На каждой странице проверь, что выбрана ветка feature/personal-tabs.
+Проверь, что на фронте выбрана main, а на бэкенде feature/alphatab-integration.
 Нажми Code → Download ZIP, распакуй оба архива. Создай общую папку TabOnline
 в своей домашней папке. Размести и переименуй скачанные папки так:
 
@@ -60,8 +59,8 @@ https://github.com/kostiv0806-sketch/TabOnline-Back/tree/feature/personal-tabs
 Если Git уже установлен, вместо ZIP можно открыть терминал в папке TabOnline
 и выполнить:
 
-    git clone --single-branch --branch feature/personal-tabs https://github.com/804a/TabOnline-Front.git
-    git clone --single-branch --branch feature/personal-tabs https://github.com/kostiv0806-sketch/TabOnline-Back.git
+    git clone --single-branch --branch main https://github.com/804a/TabOnline-Front.git
+    git clone --single-branch --branch feature/alphatab-integration https://github.com/kostiv0806-sketch/TabOnline-Back.git
 
 3. Запусти весь проект одной командой
 
